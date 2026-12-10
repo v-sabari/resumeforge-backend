@@ -33,6 +33,8 @@ public class ResumeResponse {
     // RESUME TYPOGRAPHY (resume-only) — see Resume.java / V27 migration.
     private String fontFamily;
     private Double fontSize;
+    // AUTO-FIT-TO-SINGLE-PAGE (V29) — see Resume.java / V29 migration.
+    private Boolean autoFit;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

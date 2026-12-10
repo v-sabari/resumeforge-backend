@@ -228,6 +228,20 @@ public class ExportService {
         flat.put("fontFamily",        resume.getFontFamily() == null ? "template" : resume.getFontFamily());
         flat.put("fontSize",          resume.getFontSize() == null ? 10.5 : resume.getFontSize());
 
+        // AUTO-FIT-TO-SINGLE-PAGE (V29): forward the user's intent flag
+        // verbatim. The render handler (renderPdfHandler.jsx) MUST apply
+        // the SAME dynamic-scaling pass that the live preview applies
+        // (frontend/src/utils/autoFit.js) when this is true: binary-search
+        // the largest scale in [AUTO_FIT_MIN_SCALE, 1.0] that fits one
+        // page, bounded below by the 8px body-size floor (matches
+        // ResumeService.AUTO_FIT_MIN_FONT_PX); below that floor, paginate
+        // normally. Because the flag is round-tripped unchanged from what
+        // the user toggled in the preview, the PDF can never disagree with
+        // the on-screen result.
+        flat.put("autoFit",
+                resume.getAutoFit() != null && resume.getAutoFit()
+                        ? Boolean.TRUE : Boolean.FALSE);
+
         Map<String, Object> req = new LinkedHashMap<>();
         req.put("resume", flat);
         req.put("template", resume.getTemplate() == null || resume.getTemplate().isBlank() ? "modern" : resume.getTemplate());
@@ -1094,7 +1108,7 @@ public class ExportService {
 
     /** Body-size multiplier; 10.5 is the baseline the DOCX styles were built at. */
     private double docxSizeScale(Double fontSize) {
-        if (fontSize == null || fontSize.isNaN() || fontSize < 8.0 || fontSize > 13.0) return 1.0;
+        if (fontSize == null || fontSize.isNaN() || fontSize < 8.0 || fontSize > 16.0) return 1.0;
         return fontSize / FONT_SIZE;
     }
     /** "Tech Stack: A, B" — label added once, even if the user already typed it. */

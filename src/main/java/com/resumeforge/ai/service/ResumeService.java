@@ -52,6 +52,17 @@ public class ResumeService {
     public static final String DEFAULT_FONT_FAMILY = "template";
     public static final double DEFAULT_FONT_SIZE = 10.5;
 
+    // AUTO-FIT-TO-SINGLE-PAGE (V29): the scaler's absolute floor. The
+    // frontend (utils/autoFit.js) will refuse to shrink below this — once
+    // body text would drop under 8px it lets content overflow onto page 2
+    // instead. Must stay numerically identical to FONT_SIZE_FLOOR below
+    // and to MIN_FONT_SIZE_PX in frontend/src/utils/autoFit.js so the
+    // preview's "give up and paginate" decision matches the server's
+    // bound. This constant is intentionally exposed (public) so the
+    // consistency test can assert equality across layers without re-reading
+    // the migration SQL.
+    public static final double AUTO_FIT_MIN_FONT_PX = 8.0;
+
     private static final int TITLE_MAX_LENGTH   = 500;
     private static final int SUMMARY_MAX_LENGTH = 10000;
 
@@ -92,6 +103,11 @@ public class ResumeService {
                 // RESUME TYPOGRAPHY (resume-only; defaults preserve old output)
                 .fontFamily(sanitizeFontFamily(request.getFontFamily()))
                 .fontSize(sanitizeFontSize(request.getFontSize()))
+                // AUTO-FIT-TO-SINGLE-PAGE (V29): default OFF so existing
+                // behaviour is unchanged. The frontend turns this on when
+                // the user toggles "Fit to one page", and turns it OFF the
+                // moment the user manually increases font_size.
+                .autoFit(sanitizeAutoFit(request.getAutoFit()))
                 .build();
 
         resume = resumeRepository.save(resume);
@@ -144,6 +160,11 @@ public class ResumeService {
         // RESUME TYPOGRAPHY (resume-only)
         resume.setFontFamily(sanitizeFontFamily(request.getFontFamily()));
         resume.setFontSize(sanitizeFontSize(request.getFontSize()));
+        // AUTO-FIT-TO-SINGLE-PAGE (V29): persisted exactly as the client
+        // sent it (after sanitisation). The frontend is responsible for
+        // flipping this to false the instant the user manually enlarges
+        // font_size — see utils/autoFit.js detectManualFontIncrease().
+        resume.setAutoFit(sanitizeAutoFit(request.getAutoFit()));
 
         try {
             resume = resumeRepository.save(resume);
@@ -209,6 +230,9 @@ public class ResumeService {
             resume.setLayoutScale(sanitizeLayoutScale(sd.getLayoutScale()));
             resume.setFontFamily(sanitizeFontFamily(sd.getFontFamily()));
             resume.setFontSize(sanitizeFontSize(sd.getFontSize()));
+            // V29: restore auto-fit flag from the snapshot too, so a restore
+            // never silently drops the user's single-page intent.
+            resume.setAutoFit(sanitizeAutoFit(sd.getAutoFit()));
             resume = resumeRepository.save(resume);
             createSnapshot(resume);
             return toResponse(resume);
@@ -281,13 +305,26 @@ public class ResumeService {
     }
 
     private static final double FONT_SIZE_FLOOR = 8.0;
-    private static final double FONT_SIZE_CEILING = 13.0;
+    // Widened 13.0 -> 16.0 by V28__widen_font_size_range.sql. Keep in sync with
+    // ResumeRequest.@DecimalMax, Resume.prePersist/preUpdate and the DB CHECK.
+    private static final double FONT_SIZE_CEILING = 16.0;
     private Double sanitizeFontSize(Double value) {
         if (value == null || value.isNaN() || value < FONT_SIZE_FLOOR || value > FONT_SIZE_CEILING) {
             return DEFAULT_FONT_SIZE;
         }
         // One decimal is plenty and avoids float noise in persisted JSON.
         return Math.round(value * 10.0) / 10.0;
+    }
+
+    // AUTO-FIT-TO-SINGLE-PAGE (V29): the only acceptable values are
+    // Boolean.TRUE / Boolean.FALSE. Anything else (null, weird string
+    // coercion from an old client) fail-closes to FALSE so an existing
+    // resume never silently flips into "force everything onto one page"
+    // mode. There is no half-state — the flag is the entire contract; the
+    // actual scale value is recomputed client-side every render and is
+    // NOT persisted (only the ON/OFF intent is).
+    private Boolean sanitizeAutoFit(Boolean value) {
+        return Boolean.TRUE.equals(value) ? Boolean.TRUE : Boolean.FALSE;
     }
 
     private String sanitizeJsonb(String value) {
@@ -322,6 +359,9 @@ public class ResumeService {
             sd.setLayoutScale(resume.getLayoutScale());
             sd.setFontFamily(resume.getFontFamily());
             sd.setFontSize(resume.getFontSize());
+            // V29: snapshot the auto-fit intent so version restore brings
+            // back the single-page mode along with the content.
+            sd.setAutoFit(resume.getAutoFit());
 
             snapshotRepository.save(
                     ResumeSnapshot.builder()
@@ -353,6 +393,9 @@ public class ResumeService {
                 .layoutScale(resume.getLayoutScale())
                 .fontFamily(resume.getFontFamily())
                 .fontSize(resume.getFontSize())
+                // V29: expose the auto-fit flag so the live preview knows
+                // whether to engage the dynamic scaler on first paint.
+                .autoFit(resume.getAutoFit())
                 .createdAt(resume.getCreatedAt())
                 .updatedAt(resume.getUpdatedAt())
                 .build();
