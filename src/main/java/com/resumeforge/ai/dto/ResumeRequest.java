@@ -38,10 +38,6 @@ public class ResumeRequest {
     // COMPRESS FEATURE: density scale applied to fit a chosen page count.
     // Bounded server-side too (not just trusted from the client) — never
     // allow a value that would make text unreadable (below the frontend's
-    // own MIN_SCALE floor of 0.72) or a nonsensical scale-up above 1.0.
-    // COMPRESS FEATURE: density scale applied to fit a chosen page count.
-    // Bounded server-side too (not just trusted from the client) — never
-    // allow a value that would make text unreadable (below the frontend's
     // own MIN_SCALE floor of 0.72, with a little slack to 0.5) or
     // unprofessionally oversized (above the frontend's own MAX_SCALE
     // ceiling of 1.35). Keep these bounds in sync with
@@ -64,4 +60,15 @@ public class ResumeRequest {
     @DecimalMin(value = "8.0", message = "fontSize must be at least 8.0")
     @DecimalMax(value = "16.0", message = "fontSize must not exceed 16.0")
     private Double fontSize;
+
+    // AUTO-FIT-TO-SINGLE-PAGE (V29): when true the frontend dynamically
+    // scales the resume down (binary-search of the largest scale in
+    // [AUTO_FIT_MIN_SCALE, 1.0] that still fits one page) so all content
+    // stays on page 1 no matter how much text is added. The scaler floors
+    // at the same 8px body-size minimum V27/V28 enforce, then lets content
+    // overflow — exactly per spec. Flipped back to false the moment the
+    // user manually increases font_size. Keep in sync with
+    // Resume.autoFit, ResumeService.sanitizeAutoFit and the frontend's
+    // utils/autoFit.js AUTO_FIT_MIN_SCALE / manual override detection.
+    private Boolean autoFit;
 }

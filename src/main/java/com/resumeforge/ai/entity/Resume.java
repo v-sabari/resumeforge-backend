@@ -113,6 +113,35 @@ public class Resume {
     @Builder.Default
     private Double fontSize = 10.5;
 
+    // AUTO-FIT-TO-SINGLE-PAGE (V29): when true, the live preview AND the
+    // exported PDF are told to dynamically scale the resume down so ALL
+    // content fits in ONE page/viewport — regardless of how much text the
+    // user keeps adding. The frontend (utils/autoFit.js) measures content
+    // height vs. one-page height in real time with a ResizeObserver and
+    // binary-searches the largest scale in [AUTO_FIT_MIN_SCALE, 1.0] that
+    // still fits, applying it via the scoped CSS variable
+    // --resume-auto-fit-scale (which multiplies layoutScale, never
+    // replaces it).
+    //
+    // MIN FONT-SIZE FLOOR: the search is bounded below by 8px (the same
+    // floor V27/V28 enforce on font_size). Once the auto-fit scale would
+    // push body text below 8px, the scaler STOPS shrinking and lets the
+    // content overflow onto page 2 — exactly as the spec demands.
+    //
+    // MANUAL-OFF SWITCH: the moment the user manually increases font_size
+    // (via the typography control) the frontend flips autoFit to false on
+    // the next save, so manual enlargement reactivates normal pagination
+    // and the user's chosen font size wins.
+    //
+    // Default false keeps every existing resume rendering byte-for-byte
+    // identical (migration adds the column with DEFAULT FALSE, no UPDATE).
+    // Forwarded unchanged through ExportService.buildRenderPayload so the
+    // PDF render path uses the same flag the preview used — preview and
+    // export can never disagree.
+    @Column(name = "auto_fit", nullable = false)
+    @Builder.Default
+    private Boolean autoFit = Boolean.FALSE;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -130,6 +159,7 @@ public class Resume {
         if (layoutScale == null || layoutScale < 0.5 || layoutScale > 1.35) layoutScale = 1.0;
         if (fontFamily == null || fontFamily.isBlank()) fontFamily = "template";
         if (fontSize == null || fontSize < 8.0 || fontSize > 16.0) fontSize = 10.5;
+        if (autoFit == null) autoFit = Boolean.FALSE;
     }
 
     @PreUpdate
@@ -139,5 +169,6 @@ public class Resume {
         if (layoutScale == null || layoutScale < 0.5 || layoutScale > 1.35) layoutScale = 1.0;
         if (fontFamily == null || fontFamily.isBlank()) fontFamily = "template";
         if (fontSize == null || fontSize < 8.0 || fontSize > 16.0) fontSize = 10.5;
+        if (autoFit == null) autoFit = Boolean.FALSE;
     }
 }
