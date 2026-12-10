@@ -206,6 +206,12 @@ public class ExportService {
         flat.put("linkedin",          t(pi, "linkedin"));
         flat.put("github",            t(pi, "github"));
         flat.put("portfolio",         t(pi, "portfolio"));
+        // LeetCode: saved inside personalInfo by the editor but was never
+        // forwarded here, so the PDF templates always saw it as empty.
+        // Passed through raw, exactly like linkedin/github/portfolio — the
+        // render handler's buildTransformed() normalises it the same way
+        // the live preview does, and an empty value renders nothing.
+        flat.put("leetcode",          t(pi, "leetcode"));
         flat.put("summary",           resume.getSummary() == null ? "" : resume.getSummary());
         flat.put("skills",            parseArr(resume.getSkills()));
         flat.put("experience",        parseArr(resume.getExperience()));
